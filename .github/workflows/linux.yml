@@ -1,0 +1,75 @@
+name: Linux download
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: Release to attach the file to; none for a plain check.
+        type: string
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    timeout-minutes: 20
+    env:
+      CARGO_HOME: /cargo
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rust nodejs npm \
+            webkit2gtk-4.1 gtk3 libsoup3 xdg-utils desktop-file-utils github-cli
+
+      - uses: actions/checkout@v5
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          shared-key: arch
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build mado and the Linux download
+        run: |
+          useradd -m builder
+          mkdir -p "$CARGO_HOME"
+          chown -R builder "$GITHUB_WORKSPACE" "$CARGO_HOME"
+          su builder -c "cd '$GITHUB_WORKSPACE' && npm ci --no-audit --no-fund && npx tauri build --no-bundle && bash packaging/linux/make-tarball.sh"
+
+      - name: Test install and complete uninstall
+        run: |
+          tarball="$GITHUB_WORKSPACE/dist-linux/mado-linux-x86_64.tar.gz"
+          su builder -c "
+            set -euo pipefail
+            cd /tmp && tar -xzf '$tarball'
+            ./mado-linux-x86_64/install.sh
+            test -x ~/.local/bin/mado
+            test -x ~/.local/bin/mado-uninstall
+            test -f ~/.local/share/applications/mado.desktop
+            test -f ~/.local/share/icons/hicolor/512x512/apps/mado.png
+            desktop-file-validate ~/.local/share/applications/mado.desktop
+            if ldd ~/.local/bin/mado | grep 'not found'; then echo 'missing libraries'; exit 1; fi
+            mkdir -p ~/.config/com.megu.mado ~/.local/share/com.megu.mado/localstorage ~/.cache/com.megu.mado/WebKitCache
+            echo '{}' > ~/.config/com.megu.mado/.window-state.json
+            printf '[Default Applications]\ntext/markdown=mado.desktop;\n' > ~/.config/mimeapps.list
+            ./mado-linux-x86_64/install.sh
+            ~/.local/bin/mado-uninstall --yes
+            leftovers=\$(find ~ -iname '*mado*' -not -path '*/mado-linux-x86_64*' | grep -v '^/tmp' || true)
+            if [ -n \"\$leftovers\" ]; then echo \"Leftovers:\"; echo \"\$leftovers\"; exit 1; fi
+            if grep -q mado ~/.config/mimeapps.list; then echo 'mimeapps.list still mentions mado'; exit 1; fi
+            echo 'Clean: nothing left behind.'
+          "
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mado-linux-x86_64
+          path: dist-linux/mado-linux-x86_64.tar.gz
+          retention-days: 7
+
+      - name: Attach to the release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release }}
+        run: gh release upload "$TAG" dist-linux/mado-linux-x86_64.tar.gz --clobber

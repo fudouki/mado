@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".28"/></filter>
+<clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfaf4"/><stop offset="1" stop-color="#ece4d6"/></linearGradient><linearGradient id="w" gradientUnits="userSpaceOnUse" x1="0" y1="326" x2="0" y2="716"><stop offset="0" stop-color="#fff3dc"/><stop offset=".5" stop-color="#ffcf9a"/><stop offset="1" stop-color="#ff936a"/></linearGradient>
+</defs>
+<g filter="url(#drop)"><rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/></g>
+<g clip-path="url(#tile)"><path d="M232 736V440a146 146 0 0 1 280-60 146 146 0 0 1 280 60V736a14 14 0 0 1-14 14H246a14 14 0 0 1-14-14z" fill="#1b1e26"/><path d="M298 750V446a81 81 0 0 1 162 0V750zM564 750V446a81 81 0 0 1 162 0V750z" fill="url(#w)"/><circle cx="379" cy="676" r="60" fill="#1b1e26"/><circle cx="399" cy="654" r="16" fill="#fff6e6"/><circle cx="645" cy="676" r="60" fill="#1b1e26"/><circle cx="665" cy="654" r="16" fill="#fff6e6"/></g>
+<rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="rgba(0,0,0,.07)" stroke-width="3"/>
+</svg>

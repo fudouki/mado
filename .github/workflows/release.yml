@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version src-tauri/tauri.conf.json)"
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          case "$(gh release view "$tag" --json isDraft -q .isDraft 2>/dev/null || true)" in
+            false) echo "::error::$tag is already published. Raise the version first."; exit 1 ;;
+            true) gh release edit "$tag" --target "$GITHUB_SHA" ;;
+            *)
+              cat > notes.md <<END
+          ## Download
+
+          - Mac with Apple Silicon (M1 or later): mado_${version}_aarch64.dmg
+          - Mac with Intel: mado_${version}_x64.dmg
+          - Linux (any distro): mado-linux-x86_64.tar.gz — unpack it and run ./install.sh
+
+          See the README for install, update and complete-uninstall instructions.
+          END
+              gh release create "$tag" --draft --target "$GITHUB_SHA" --title "mado $tag" --notes-file notes.md ;;
+          esac
+
+  linux:
+    needs: draft
+    uses: ./.github/workflows/linux.yml
+    with:
+      release: ${{ needs.draft.outputs.tag }}
+
+  mac:
+    needs: draft
+    uses: ./.github/workflows/mac.yml
+    with:
+      release: ${{ needs.draft.outputs.tag }}

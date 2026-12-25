@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=mado
+GenericName=Markdown Reader
+Comment=A calm Markdown reader and editor
+Exec=mado %F
+Icon=mado
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;editor;reader;notes;
+StartupNotify=true
+StartupWMClass=mado

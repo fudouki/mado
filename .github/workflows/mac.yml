@@ -1,0 +1,57 @@
+name: Mac downloads
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: Release to attach the files to; none for a plain check.
+        type: string
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64, x86_64]
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    env:
+      TARGET: ${{ matrix.arch }}-apple-darwin
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: rustup target add "$TARGET"
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          shared-key: mac-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - run: npm ci --no-audit --no-fund
+      - run: npx tauri build --target "$TARGET" --bundles app,dmg
+
+      - name: Check the app
+        run: |
+          app="src-tauri/target/$TARGET/release/bundle/macos/mado.app"
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/mado" -verify_arch "${{ matrix.arch == 'aarch64' && 'arm64' || 'x86_64' }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mado-mac-${{ matrix.arch }}
+          path: src-tauri/target/*/release/bundle/dmg/*.dmg
+          retention-days: 7
+
+      - name: Attach to the release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: gh release upload "$TAG" src-tauri/target/"$TARGET"/release/bundle/dmg/*.dmg --clobber
